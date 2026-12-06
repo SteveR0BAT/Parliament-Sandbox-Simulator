@@ -32,6 +32,28 @@ export function ProjectsModal() {
   const file = useRef<HTMLInputElement>(null);
   const [backupProjectId, setBackupProjectId] = useState<string | null>(null);
   const [backups, setBackups] = useState<ProjectBackup[]>([]);
+  const [pasteOpen, setPasteOpen] = useState(false);
+  const [pastedText, setPastedText] = useState("");
+  const [pasteError, setPasteError] = useState<string | null>(null);
+
+  const importPastedText = () => {
+    let parsed: ReturnType<typeof parseImport>;
+    try {
+      parsed = parseImport(pastedText);
+    } catch {
+      setPasteError("The text could not be loaded.");
+      return;
+    }
+    void guard(async () => {
+      const r = await projectsApi.create(parsed.name, parsed.data);
+      await openProject(r.id);
+      await refresh();
+      setPasteOpen(false);
+      setPastedText("");
+      setPasteError(null);
+      toast(`Imported “${parsed.name}”.`, "ok");
+    });
+  };
 
   const refresh = useCallback(async () => {
     try {
@@ -265,9 +287,56 @@ export function ProjectsModal() {
                 });
               }}
             />
-            <button className="btn btn-sm" onClick={() => file.current?.click()}>
-              Choose file…
-            </button>
+            <div className="flex flex-wrap gap-2">
+              <button className="btn btn-sm" onClick={() => file.current?.click()}>
+                Choose file…
+              </button>
+              <button
+                className="btn btn-sm"
+                disabled={busy}
+                onClick={() => {
+                  setPasteOpen((open) => !open);
+                  setPasteError(null);
+                }}
+              >
+                Paste…
+              </button>
+            </div>
+            {pasteOpen && (
+              <div className="space-y-2">
+                <textarea
+                  className="input min-h-40 w-full resize-y font-mono text-xs"
+                  value={pastedText}
+                  onChange={(e) => {
+                    setPastedText(e.target.value);
+                    setPasteError(null);
+                  }}
+                  placeholder="Paste exported Parliament Sandbox JSON here…"
+                  aria-label="Paste project JSON"
+                />
+                {pasteError && (
+                  <p className="text-xs" style={{ color: "var(--bad)" }} role="alert">
+                    {pasteError}
+                  </p>
+                )}
+                <div className="flex gap-2">
+                  <button className="btn btn-sm btn-primary" disabled={busy || !pastedText.trim()} onClick={importPastedText}>
+                    Import text
+                  </button>
+                  <button
+                    className="btn btn-sm"
+                    disabled={busy}
+                    onClick={() => {
+                      setPasteOpen(false);
+                      setPastedText("");
+                      setPasteError(null);
+                    }}
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         </div>
       </div>
